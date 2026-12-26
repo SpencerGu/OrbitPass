@@ -1,0 +1,14 @@
+{
+  "name": "orbitpass-gps-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OrbitPass 手机扫码定位中转页：托管取定位页面并内存中转坐标",
+  "main": "server.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

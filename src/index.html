@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>过境雷达 · OrbitPass</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- ── Edge-docked tab (mini mode collapsed at a screen edge) ── -->
+    <div id="dockTab" class="dock-tab" role="button" tabindex="-1" aria-label="下次过境，移入展开">
+      <span class="dock-accent" aria-hidden="true"></span>
+      <span class="dock-head">
+        <span id="dockDot" class="dock-dot" aria-hidden="true"></span>
+        <span id="dockSatName" class="dock-sat">—</span>
+      </span>
+      <span class="dock-line">
+        <span class="dock-main">
+          <span id="dockLabel" class="dock-k">下次</span>
+          <span id="dockTime" class="dock-time num">--:--</span>
+        </span>
+        <span id="dockSub" class="dock-sub num">—</span>
+        <span id="dockEl" class="dock-el num hidden"><span class="de-k">最高</span><span class="de-val" id="dockElVal">--°</span></span>
+      </span>
+    </div>
+
+    <!-- ── Top bar ───────────────────────────────────────────── -->
+    <header class="topbar">
+      <div class="drag-zone">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none">
+              <circle cx="14" cy="14" r="13" fill="url(#bmBg)"/>
+              <ellipse cx="14" cy="14" rx="10" ry="4.6" transform="rotate(-32 14 14)" stroke="url(#bmOrb)" stroke-width="1.5"/>
+              <circle cx="14" cy="14" r="4.1" stroke="#E6F6FF" stroke-width="1.4"/>
+              <circle cx="21.9" cy="8.8" r="1.9" fill="#FBBF24"/>
+              <defs>
+                <linearGradient id="bmBg" x1="3" y1="2" x2="25" y2="26" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#13233F"/><stop offset="1" stop-color="#0A1222"/>
+                </linearGradient>
+                <linearGradient id="bmOrb" x1="3" y1="18" x2="25" y2="8" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#38BDF8"/><stop offset="1" stop-color="#5EEAD4"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-title">过境雷达</span>
+            <span class="brand-sub">ORBIT PASS</span>
+          </span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btnPin" class="icon-btn pin-btn active" type="button" title="始终置顶" aria-label="始终置顶" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l2.2 2.7c.5.6.1 1.5-.7 1.5H7.5c-.8 0-1.2-.9-.7-1.5L9 10.8Z"/></svg>
+        </button>
+        <button id="btnCompact" class="icon-btn" type="button" title="迷你模式" aria-label="迷你模式" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l4-4 4 4"/><path d="M16 15l-4 4-4-4"/></svg>
+        </button>
+        <button id="btnRefresh" class="icon-btn" type="button" title="刷新轨道数据并重新预测" aria-label="刷新">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.6 3.6L20 15"/><path d="M20 19v-4h-4"/></svg>
+        </button>
+        <button id="btnSettings" class="icon-btn" type="button" title="设置" aria-label="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M17 7h3"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="17" r="2.1"/></svg>
+        </button>
+        <button id="btnClose" class="icon-btn close-btn" type="button" title="退出过境雷达" aria-label="退出">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ── Main dashboard ────────────────────────────────────── -->
+    <main id="mainView" class="view main-view">
+      <div id="locBanner" class="loc-banner hidden">
+        <span class="loc-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>
+        </span>
+        <span class="loc-banner-text">默认位置为 <b>北京</b>，过境时间按这里计算</span>
+        <button id="btnSetLocation" class="loc-banner-btn" type="button">改成我的位置 →</button>
+      </div>
+
+      <!-- Hero: effective selected pass -->
+      <section id="hero" class="hero card">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-head">
+          <div class="hero-eyebrow"><span class="pulse-dot"></span><span id="heroEyebrow">下一次过境</span><button id="heroAmsat" class="amsat-pill hero-amsat hidden" type="button" aria-label="AMSAT 实时状态"><span class="amsat-word">—</span><span class="amsat-ago"></span></button></div>
+          <div class="hero-sat"><span id="heroSatName" class="hero-sat-name">—</span><span id="heroSatFull" class="hero-sat-full">—</span></div>
+        </div>
+        <div class="hero-body">
+          <div class="hero-main">
+            <div id="heroCountdown" class="hero-count">—</div>
+            <div class="hero-times">
+              <span id="heroAos" class="num hero-time-aos">--:--</span>
+              <span class="time-sep">→</span>
+              <span id="heroLos" class="num hero-time-los">--:--</span>
+              <span id="heroDur" class="dur-pill">—</span>
+            </div>
+            <div class="hero-dir">
+              <span class="dir-compass" aria-hidden="true">
+                <svg viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="8" stroke="currentColor" stroke-opacity=".25"/><path id="heroDirArrow" d="M9 3.3 11.7 10.6 9 9.4 6.3 10.6 9 3.3Z" fill="currentColor"/></svg>
+              </span>
+              <span id="heroDirText">—</span>
+            </div>
+          </div>
+          <div class="hero-dial" aria-hidden="true">
+            <svg viewBox="0 0 118 86" class="dial-svg">
+              <defs>
+                <linearGradient id="dialGrad" x1="12" y1="70" x2="106" y2="70" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#5EEAD4"/><stop offset="1" stop-color="#FBBF24"/>
+                </linearGradient>
+              </defs>
+              <path class="dial-track-bg" d="M14 70 A45 45 0 0 1 104 70"/>
+              <path id="dialValue" class="dial-track-value" d="M14 70 A45 45 0 0 1 104 70"/>
+              <text x="6" y="84" class="dial-tick">0°</text>
+              <text x="108" y="84" text-anchor="end" class="dial-tick">90°</text>
+            </svg>
+            <div class="dial-center">
+              <div class="dial-num"><span id="heroEl" class="num">--</span><span class="dial-deg">°</span></div>
+              <div id="heroElLabel" class="dial-label">最大仰角</div>
+            </div>
+          </div>
+        </div>
+        <div class="hero-foot">
+          <div class="hero-freqs">
+            <span class="freq"><i>上行</i><b id="heroUp" class="num">—</b></span>
+            <span class="freq"><i>下行</i><b id="heroDown" class="num">—</b></span>
+            <span class="tone-chip" id="heroTone">—</span>
+          </div>
+          <button id="heroReset" class="hero-reset hidden" type="button">回到下一次</button>
+        </div>
+        <div class="hero-empty">
+          <div class="hero-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 44 44" fill="none"><circle cx="22" cy="22" r="7" stroke="currentColor" stroke-width="1.6"/><ellipse cx="22" cy="22" rx="18" ry="8" transform="rotate(-28 22 22)" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 4"/><circle cx="36" cy="13" r="2.2" fill="currentColor"/></svg>
+          </div>
+          <div>
+            <div class="hero-empty-title">当前门槛下没有过境</div>
+            <div id="heroEmptySub" class="hero-empty-sub">降低仰角门槛即可看到更多预报</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Elevation threshold + satellite chips -->
+      <section class="filter-card card" aria-label="过境筛选">
+        <div class="filter-head">
+          <div class="filter-title-wrap">
+            <span class="filter-title">仰角门槛</span>
+            <span class="filter-hint">只显示最大仰角 ≥ 此角度的过境</span>
+          </div>
+          <div class="stepper">
+            <button id="thMinus" class="step-btn" type="button" aria-label="降低一度">−</button>
+            <div class="th-display" title="可直接输入 0–90">
+              <span class="th-ge">≥</span>
+              <input id="thInput" class="num" type="text" inputmode="numeric" maxlength="2" value="10" aria-label="仰角门槛（度）">
+              <span class="th-deg">°</span>
+            </div>
+            <button id="thPlus" class="step-btn" type="button" aria-label="升高一度">+</button>
+          </div>
+        </div>
+        <div class="slider-wrap">
+          <input id="thSlider" class="th-slider" type="range" min="0" max="90" step="1" value="10" aria-label="仰角门槛滑块">
+          <div class="slider-ticks" aria-hidden="true"><span>0°</span><span>30°</span><span>60°</span><span>90°</span></div>
+        </div>
+        <div id="satChips" class="sat-chips" role="group" aria-label="关注的卫星"></div>
+      </section>
+
+      <!-- Polar sky plot + selected pass details -->
+      <section class="radar-card card" aria-label="天空轨迹">
+        <div class="radar-stage">
+          <svg id="radarSvg" viewBox="0 0 220 220" role="img" aria-label="选中过境的天空轨迹极坐标图">
+            <defs>
+              <radialGradient id="radarFill" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#38BDF8" stop-opacity=".10"/>
+                <stop offset="1" stop-color="#060C18" stop-opacity=".36"/>
+              </radialGradient>
+              <linearGradient id="sweepGrad" x1="70" y1="70" x2="190" y2="50" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#5EEAD4" stop-opacity="0"/>
+                <stop offset="1" stop-color="#5EEAD4" stop-opacity=".18"/>
+              </linearGradient>
+            </defs>
+            <g id="radarBase"></g>
+            <g id="radarSweep" class="sweep" aria-hidden="true">
+              <path d="M110 110 L110 22 A88 88 0 0 1 132.5 24.9 Z" fill="url(#sweepGrad)"/>
+              <path d="M110 110 L132.5 24.9" stroke="#5EEAD4" stroke-opacity=".28" stroke-width=".8"/>
+            </g>
+            <g id="radarOthers"></g>
+            <g id="radarTrack"></g>
+            <g id="radarLive"></g>
+          </svg>
+          <div id="radarEmpty" class="radar-empty hidden">暂无轨迹</div>
+        </div>
+        <div class="radar-info">
+          <div class="ri-top">
+            <span id="riDot" class="ri-dot"></span>
+            <span id="riSat" class="ri-sat">—</span>
+            <span id="riTag" class="ri-tag">下一次</span>
+          </div>
+          <div id="riSub" class="ri-sub">—</div>
+          <div id="riAmsat" class="amsat-pill ri-amsat hidden" role="button" tabindex="0" aria-label="AMSAT 实时状态"></div>
+          <div class="ri-metrics">
+            <div class="ri-metric">
+              <div class="ri-val"><span id="riVal1" class="num">—</span></div>
+              <div id="riLab1" class="ri-lab">最大仰角</div>
+            </div>
+            <div class="ri-metric">
+              <div class="ri-val"><span id="riVal2" class="num">—</span></div>
+              <div id="riLab2" class="ri-lab">最大方位</div>
+            </div>
+          </div>
+          <div class="ri-events">
+            <div class="ri-ev"><span class="ev-k">AOS</span><span id="riAosT" class="ev-t num">--:--</span><span id="riAosD" class="ev-d num">—</span></div>
+            <div class="ri-ev"><span class="ev-k">TCA</span><span id="riTcaT" class="ev-t num">--:--</span><span id="riTcaD" class="ev-d num">—</span></div>
+            <div class="ri-ev"><span class="ev-k">LOS</span><span id="riLosT" class="ev-t num">--:--</span><span id="riLosD" class="ev-d num">—</span></div>
+          </div>
+          <div id="riCount" class="ri-count">—</div>
+        </div>
+      </section>
+
+      <div class="list-head">
+        <div class="list-title-wrap">
+          <span class="list-title">过境预报</span>
+          <span id="countPill" class="count-pill">0 次</span>
+        </div>
+        <span id="listSub" class="list-sub">48 小时 · UTC+08:00</span>
+      </div>
+
+      <div id="passList" class="pass-list" role="list" aria-label="过境预报列表"></div>
+      <div id="emptyState" class="empty-state hidden"></div>
+
+      <footer class="foot">
+        <span id="footTle" class="foot-left">TLE —</span>
+        <span id="footTz" class="foot-right">本地时间 UTC+08:00</span>
+      </footer>
+    </main>
+
+    <!-- ── Settings view ─────────────────────────────────────── -->
+    <main id="settingsView" class="view settings-view hidden">
+      <div class="settings-scroll" id="settingsScroll">
+        <div class="set-head">
+          <button id="setBack" class="back-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg>
+            返回
+          </button>
+          <div>
+            <div class="set-h1">设置</div>
+            <div class="set-h2">位置、关注卫星与窗口行为</div>
+          </div>
+        </div>
+
+        <section class="set-sec">
+          <div class="set-title">观测位置</div>
+          <div class="loc-current">
+            <div class="loc-current-main">
+              <span class="loc-pin" aria-hidden="true">◎</span>
+              <b id="setLocName">北京</b>
+              <span id="setLocCoord" class="num">39.9042°N · 116.4074°E</span>
+            </div>
+            <span class="loc-tz-note">时间按电脑本地时区显示</span>
+          </div>
+          <div class="loc-actions">
+            <button id="btnPhoneGps" class="ghost-btn locate-btn gps-main-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.8 18.2h2.4"/><path d="M10.2 8.2h3.6M10.2 11.2h3.6M10.2 14.2h2"/></svg>
+              <span id="btnPhoneGpsText">手机扫码定位（GPS）</span>
+            </button>
+            <button id="btnLocate" class="ghost-btn locate-btn ip-locate-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2"/></svg>
+              <span id="btnLocateText">IP 自动定位</span>
+            </button>
+          </div>
+          <div id="locAutoNote" class="loc-auto-note hidden"></div>
+          <div id="gpsPanel" class="gps-panel hidden" aria-live="polite">
+            <div class="gps-qr-wrap">
+              <div id="gpsQr" class="gps-qr" aria-hidden="true"></div>
+            </div>
+            <div class="gps-side">
+              <div class="gps-head">
+                <span id="gpsTitle" class="gps-title">等待手机扫码</span>
+                <span id="gpsLeft" class="gps-left num"></span>
+              </div>
+              <div id="gpsDesc" class="gps-desc">用手机相机或浏览器扫码，在手机上点「允许定位」，坐标会自动填入这里。</div>
+              <div id="gpsStatus" class="gps-status">等待扫码并回传坐标…</div>
+              <div class="gps-actions">
+                <button id="btnGpsRetry" class="ghost-btn gps-btn-sm hidden" type="button">重新获取二维码</button>
+                <button id="btnGpsCancel" class="ghost-btn gps-btn-sm" type="button">取消</button>
+              </div>
+            </div>
+          </div>
+          <div id="cityGrid" class="city-grid" role="group" aria-label="常用城市"></div>
+          <div class="coord-row">
+            <label class="coord-field"><span>纬度</span><input id="inLat" class="num" type="number" step="0.0001" min="-90" max="90" placeholder="39.9042"></label>
+            <label class="coord-field"><span>经度</span><input id="inLon" class="num" type="number" step="0.0001" min="-180" max="180" placeholder="116.4074"></label>
+          </div>
+          <div class="field-hint">「手机扫码定位」用手机 GPS 获取米级坐标：电脑只显示二维码，手机扫码并允许定位后坐标自动填入；「IP 自动定位」按网络出口估算，只有城市级精度，仅作粗略参考。也可以点选城市或手动输入经纬度，手动改坐标后位置名记为“自定义位置”。</div>
+        </section>
+
+        <section class="set-sec" aria-label="AMSAT 实时状态">
+          <div class="set-title">AMSAT 卫星实时状态 <span id="setAmsatUpdated" class="set-title-side">—</span></div>
+          <div class="amsat-legend" aria-hidden="true">
+            <span class="amsat-legend-item st-active">活跃</span>
+            <span class="amsat-legend-item st-tlm">仅信标</span>
+            <span class="amsat-legend-item st-notheard">未听到</span>
+            <span class="amsat-legend-item st-conflict">报告冲突</span>
+            <span class="amsat-legend-item st-none">近期无报告</span>
+          </div>
+          <div class="amsat-actions">
+            <button id="btnAmsatRefresh" class="ghost-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.6 3.6L20 15"/><path d="M20 19v-4h-4"/></svg>
+              <span id="btnAmsatRefreshText">刷新 AMSAT 状态</span>
+            </button>
+            <button id="btnAmsatOpen" class="ghost-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.5 8.5"/><path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>
+              <span>打开 status.amsat.org</span>
+            </button>
+          </div>
+          <div id="setAmsatInfo" class="field-hint tle-info">—</div>
+          <div class="field-hint">状态来自全球爱好者提交的实时守听报告：“活跃”= 最近上报有人听到该卫星；“仅信标”= 只听到遥测/信标；“未听到”= 同期有人守听但未收到。仅作开机参考，不保证转发器一定开启；AMSAT 未收录的卫星显示“未收录”。每 10 分钟自动刷新，也会随「刷新」按钮更新。</div>
+        </section>
+
+        <section class="set-sec">
+          <div class="set-title">关注的业余 FM 卫星 <span id="setSatCount" class="set-title-side">已选 4 颗</span></div>
+          <div id="setSatList" class="sat-list"></div>
+        </section>
+
+        <section class="set-sec">
+          <div class="set-title">预测与窗口</div>
+          <div class="set-row">
+            <div class="set-row-text"><b>预测时长</b><small>更长时间能看到更多过境</small></div>
+            <div id="segHours" class="seg" role="group" aria-label="预测时长">
+              <button type="button" data-hours="24">24h</button>
+              <button type="button" data-hours="48">48h</button>
+              <button type="button" data-hours="72">72h</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><b>自动更新轨道数据</b><small>启动时数据超过 6 小时未更新则自动获取</small></div>
+            <button id="swAuto" class="switch" type="button" role="switch" aria-checked="true" aria-label="自动更新轨道数据"><span></span></button>
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><b>始终置顶</b><small>让小组件保持在其他窗口上方</small></div>
+            <button id="swTop" class="switch" type="button" role="switch" aria-checked="true" aria-label="始终置顶"><span></span></button>
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><b>迷你模式</b><small>缩成 300×232 小卡片，只保留下一次过境和最近两条预报</small></div>
+            <button id="swCompact" class="switch" type="button" role="switch" aria-checked="false" aria-label="迷你模式"><span></span></button>
+          </div>
+          <button id="btnSetRefresh" class="ghost-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.6 3.6L20 15"/><path d="M20 19v-4h-4"/></svg>
+            <span id="btnSetRefreshText">重新获取轨道数据 (TLE)</span>
+          </button>
+          <div id="setTleInfo" class="field-hint tle-info">—</div>
+        </section>
+
+        <section class="set-sec" aria-label="贴边迷你标签">
+          <div class="set-title">贴边迷你标签 <span class="set-title-side">迷你模式拖到屏幕边缘后收起</span></div>
+          <div class="set-row">
+            <div class="set-row-text"><b>标签尺寸</b><small>标准保留当前大小；“更小”更省桌面空间</small></div>
+            <div id="segDockSize" class="seg" role="group" aria-label="贴边标签尺寸">
+              <button type="button" data-size="normal">标准</button>
+              <button type="button" data-size="mini">更小</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><b>显示卫星名称</b><small>竖条太窄时，过长的名字只保留卫星颜色</small></div>
+            <button id="swDockName" class="switch" type="button" role="switch" aria-checked="true" aria-label="显示卫星名称"><span></span></button>
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><b>显示倒计时</b><small>如 34m、2h18m，显示距下次过境还有多久</small></div>
+            <button id="swDockSub" class="switch" type="button" role="switch" aria-checked="true" aria-label="显示倒计时"><span></span></button>
+          </div>
+          <div class="set-row">
+            <div class="set-row-text"><b>显示最大仰角</b><small>标准显示“最高 72°”，更小只显示“72°”</small></div>
+            <button id="swDockEl" class="switch" type="button" role="switch" aria-checked="true" aria-label="显示最大仰角"><span></span></button>
+          </div>
+          <div class="field-hint">修改后点「应用并重新预测」生效；贴边中的标签会按新尺寸和显示项重新贴靠。</div>
+        </section>
+
+        <div class="set-credit">
+          预报基于 SGP4 轨道模型，仅供通联计划参考；实际通联请以实时守听为准。<br>
+          轨道数据：CelesTrak（amateur）与 SatNOGS；卫星状态：status.amsat.org。
+        </div>
+      </div>
+      <div class="set-actions">
+        <button id="btnApply" class="primary-btn" type="button">应用并重新预测</button>
+      </div>
+    </main>
+
+    <!-- Overlays -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="splash" class="splash">
+      <div class="splash-orbit" aria-hidden="true">
+        <span class="sp-ring"></span><span class="sp-planet"></span><span class="sp-sat"></span>
+      </div>
+      <div class="splash-title">过境雷达</div>
+      <div id="splashText" class="splash-text">正在计算业余卫星过境窗口…</div>
+      <button id="splashRetry" class="primary-btn splash-retry hidden" type="button">重试</button>
+    </div>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>

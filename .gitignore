@@ -1,0 +1,14 @@
+# 依赖与本地数据
+node_modules/
+
+# 运行时数据：只保留离线备用 TLE，设置与缓存都不入库
+data/*
+!data/fallback_tle.json
+
+# 预览图附带的编辑器工程文件
+assets/*.miora
+
+# 杂项
+*.log
+.DS_Store
+Thumbs.db

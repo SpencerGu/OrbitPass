@@ -1,0 +1,24 @@
+{
+  "name": "orbit-pass",
+  "productName": "过境雷达 OrbitPass",
+  "version": "1.0.0",
+  "description": "业余 FM 卫星过境预测桌面小组件",
+  "main": "main.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SpencerGu/OrbitPass.git"
+  },
+  "homepage": "https://github.com/SpencerGu/OrbitPass#readme",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4",
+    "satellite.js": "^6.0.2"
+  },
+  "devDependencies": {
+    "electron": "33.4.11"
+  }
+}
